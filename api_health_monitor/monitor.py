@@ -87,7 +87,7 @@ def check_endpoint(endpoint: dict[str, Any], *, timeout: float = 5.0,
     if max_response_time_ms is not None and (
         isinstance(max_response_time_ms, bool)
         or not isinstance(max_response_time_ms, (int, float))
-        or not math.isfinite(max_response_time_ms)
+        or not _finite_number(max_response_time_ms)
         or max_response_time_ms <= 0
     ):
         raise ValueError("max_response_time_ms must be a finite positive number")
@@ -146,7 +146,7 @@ def load_config(path: str | Path) -> dict[str, Any]:
         if latency_limit is not None and (
             isinstance(latency_limit, bool)
             or not isinstance(latency_limit, (int, float))
-            or not math.isfinite(latency_limit)
+            or not _finite_number(latency_limit)
             or latency_limit <= 0
         ):
             raise ValueError(f"Endpoint at index {index} max_response_time_ms must be a finite positive number")
