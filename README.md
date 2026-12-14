@@ -78,7 +78,7 @@ The value must be an integer HTTP status from 100 through 599. Endpoints without
 - Configurable global and per-endpoint healthy status codes
 - Exponential-backoff retries for network failures and HTTP 5xx responses; 4xx responses are not retried
 - Timestamped JSON summary and CSV reports
-- Append-only JSON Lines history, all-time uptime percentage, and average measured latency per endpoint
+- Append-only JSON Lines history, all-time uptime percentage, average measured latency, and nearest-rank p95 latency per endpoint
 - Continuous monitoring with configurable intervals and finite run limits
 - Optional JSON webhook alerts for unhealthy endpoints
 - Validates history records and reports malformed JSONL with a line number

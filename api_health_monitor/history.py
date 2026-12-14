@@ -1,5 +1,6 @@
 """Persistent JSONL health-check history."""
 import json
+import math
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -38,15 +39,27 @@ def read_history(path):
                 raise ValueError(f"Invalid history record on line {line_number}")
             latency = result.get("response_time_ms")
             if latency is not None and (
-                isinstance(latency, bool) or not isinstance(latency, (int, float)) or latency < 0
+                isinstance(latency, bool)
+                or not isinstance(latency, (int, float))
+                or not math.isfinite(latency)
+                or latency < 0
             ):
                 raise ValueError(f"Invalid response latency on history line {line_number}")
             records.append(record)
     return records
 
 
+def _percentile(values, percentile):
+    """Return a nearest-rank percentile, or None for an empty sample."""
+    if not values:
+        return None
+    ordered = sorted(values)
+    rank = math.ceil((percentile / 100) * len(ordered))
+    return ordered[max(0, rank - 1)]
+
+
 def summarize_history(records):
-    """Calculate all-time uptime and average measured latency by endpoint URL."""
+    """Calculate uptime and latency statistics by endpoint URL."""
     grouped = defaultdict(list)
     for record in records:
         grouped[record["result"]["url"]].append(record["result"])
@@ -62,5 +75,6 @@ def summarize_history(records):
             "unhealthy": len(results) - healthy,
             "uptime_percentage": round(healthy / len(results) * 100, 2),
             "average_response_time_ms": round(sum(latencies) / len(latencies), 2) if latencies else None,
+            "p95_response_time_ms": round(_percentile(latencies, 95), 2) if latencies else None,
         })
     return summaries

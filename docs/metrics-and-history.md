@@ -17,3 +17,14 @@ python -m unittest discover -s tests -v
 ```
 
 Use a separate `--history` path when you want to isolate a test run from production history. Only monitor endpoints you own or are authorized to check.
+
+
+## Historical latency percentiles
+
+Each endpoint summary includes p95 response latency. The monitor uses the nearest-rank definition: sort measured response times in ascending order and select rank `ceil(0.95 × n)`. This is deterministic, dependency-free, and easy to compare across runs. Checks without a measurable latency are excluded. For fewer than 20 samples, p95 is necessarily a coarse estimate; collect more observations before treating it as a stable service-level indicator.
+
+The history reader rejects negative, non-numeric, boolean, NaN, and infinite latency values so invalid measurements cannot corrupt aggregate statistics.
+
+## Docker
+
+The supplied Dockerfile builds a minimal Python 3.12 image. Mount `config/` and `reports/` to provide endpoint configuration and persist generated reports/history outside the container.
