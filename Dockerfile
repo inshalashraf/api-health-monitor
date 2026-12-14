@@ -7,4 +7,4 @@ WORKDIR /app
 COPY . .
 RUN pip install --no-cache-dir .
 
-CMD ["api-health-monitor"]
+ENTRYPOINT ["api-health-monitor"]
