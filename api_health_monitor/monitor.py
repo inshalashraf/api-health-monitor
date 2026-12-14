@@ -38,6 +38,16 @@ class _NoRedirectHandler(HTTPRedirectHandler):
         return None
 
 
+def _finite_number(value: object) -> bool:
+    """Return whether value is a finite int/float (excluding booleans)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except (OverflowError, ValueError):
+        return False
+
+
 def _valid_http_url(url: str) -> bool:
     """Return whether url is an absolute HTTP(S) URL with a valid host."""
     try:
@@ -62,7 +72,7 @@ def check_endpoint(endpoint: dict[str, Any], *, timeout: float = 5.0,
       max_response_time_ms: optional positive latency budget.
       follow_redirects: follow HTTP redirects (default: true).
     """
-    if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or not math.isfinite(timeout) or timeout <= 0:
+    if not _finite_number(timeout) or timeout <= 0:
         raise ValueError("timeout must be a finite positive number")
     if isinstance(endpoint, dict):
         name = endpoint.get("name") or endpoint.get("url") or "unnamed"
