@@ -80,6 +80,15 @@ class HistoryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "latency"):
                 read_history(path)
 
+    def test_extremely_large_integer_latency_is_rejected(self):
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.jsonl"
+            record = {"result": {"url": "https://example.com", "healthy": True, "response_time_ms": 10 ** 1000}}
+            path.write_text(json.dumps(record) + "\\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "latency"):
+                read_history(path)
+
     def test_latency_is_none_when_no_requests_have_a_measurement(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "history.jsonl"

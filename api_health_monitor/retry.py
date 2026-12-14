@@ -1,6 +1,7 @@
 """Retry policy for transient API health-check failures."""
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import replace
 from time import perf_counter
@@ -9,7 +10,7 @@ from .monitor import CheckResult, check_endpoint
 
 
 def check_with_retries(
-    endpoint: dict[str, str],
+    endpoint: dict[str, object],
     *,
     timeout: float = 5.0,
     expected_status: int = 200,
@@ -17,15 +18,20 @@ def check_with_retries(
     retry_delay: float = 0.5,
 ) -> CheckResult:
     """Retry network errors and HTTP 5xx responses with exponential backoff."""
-    if retries < 0 or retry_delay < 0:
-        raise ValueError("retries and retry_delay cannot be negative")
+    if isinstance(retries, bool) or not isinstance(retries, int) or retries < 0:
+        raise ValueError("retries must be a non-negative integer")
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("timeout must be a finite positive number")
+    if isinstance(retry_delay, bool) or not isinstance(retry_delay, (int, float)) or not math.isfinite(retry_delay) or retry_delay < 0:
+        raise ValueError("retry_delay must be a finite non-negative number")
+    if isinstance(expected_status, bool) or not isinstance(expected_status, int) or not 100 <= expected_status <= 599:
+        raise ValueError("expected_status must be an integer between 100 and 599")
 
     endpoint_expected_status = endpoint.get("expected_status", expected_status)
     if isinstance(endpoint_expected_status, bool) or not isinstance(endpoint_expected_status, int) or not 100 <= endpoint_expected_status <= 599:
         raise ValueError("endpoint expected_status must be an integer between 100 and 599")
 
     started = perf_counter()
-    result: CheckResult | None = None
     for attempt in range(retries + 1):
         result = check_endpoint(endpoint, timeout=timeout, expected_status=endpoint_expected_status)
         invalid_url = (result.error or "").startswith("URL must start with http:// or https://")
@@ -42,7 +48,7 @@ def check_with_retries(
 
 
 def run_checks_with_retries(
-    endpoints: list[dict[str, str]],
+    endpoints: list[dict[str, object]],
     *,
     timeout: float = 5.0,
     expected_status: int = 200,

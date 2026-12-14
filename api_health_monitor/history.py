@@ -16,8 +16,19 @@ def append_history(results, path):
     ]
     with target.open("a", encoding="utf-8") as handle:
         for record in records:
-            handle.write(json.dumps(record, separators=(",", ":")) + "\n")
+            handle.write(json.dumps(record, separators=(",", ":"), allow_nan=False) + "\n")
     return records
+
+
+def _valid_latency(latency):
+    if latency is None:
+        return True
+    if isinstance(latency, bool) or not isinstance(latency, (int, float)) or latency < 0:
+        return False
+    try:
+        return math.isfinite(float(latency))
+    except (OverflowError, ValueError):
+        return False
 
 
 def read_history(path):
@@ -37,13 +48,7 @@ def read_history(path):
             result = record.get("result") if isinstance(record, dict) else None
             if not isinstance(result, dict) or not isinstance(result.get("url"), str) or not isinstance(result.get("healthy"), bool):
                 raise ValueError(f"Invalid history record on line {line_number}")
-            latency = result.get("response_time_ms")
-            if latency is not None and (
-                isinstance(latency, bool)
-                or not isinstance(latency, (int, float))
-                or not math.isfinite(latency)
-                or latency < 0
-            ):
+            if not _valid_latency(result.get("response_time_ms")):
                 raise ValueError(f"Invalid response latency on history line {line_number}")
             records.append(record)
     return records

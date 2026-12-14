@@ -20,7 +20,7 @@ python -m api_health_monitor.cli --help
 
 - `--config`: JSON endpoint configuration (default: `config/endpoints.json`)
 - `--timeout`: seconds per request (default: 5)
-- `--expected-status`: default HTTP status considered healthy (default: 200); an endpoint can override it with `expected_status` in the JSON config
+- `--expected-status`: default HTTP status considered healthy (default: 200); an endpoint can override it with `expected_status` in the JSON config\n- `follow_redirects`: per-endpoint boolean (default: `true`); set to `false` to check a redirect response such as HTTP 301 directly
 - `--retries`: retries for network errors and HTTP 5xx responses (default: 2)
 - `--retry-delay`: initial exponential-backoff delay in seconds (default: 0.5)
 - `--json` / `--csv`: report output paths
@@ -68,7 +68,7 @@ Some APIs use a successful status other than 200, such as `204 No Content` for a
 }
 ```
 
-The value must be an integer HTTP status from 100 through 599. Endpoints without this setting continue to use `--expected-status`.
+The value must be an integer HTTP status from 100 through 599. Endpoints without this setting continue to use `--expected-status`. Redirects are followed by default; set `follow_redirects` to `false` on an endpoint when you want to evaluate the original 3xx response itself.
 
 ## Features
 

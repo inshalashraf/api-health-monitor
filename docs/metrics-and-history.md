@@ -28,3 +28,12 @@ The history reader rejects negative, non-numeric, boolean, NaN, and infinite lat
 ## Docker
 
 The supplied Dockerfile builds a minimal Python 3.12 image. Mount `config/` and `reports/` to provide endpoint configuration and persist generated reports/history outside the container.
+
+
+## Redirect handling
+
+HTTP redirects are followed by default, matching normal browser/client behavior. To monitor a redirect response itself (for example, to assert that an HTTP endpoint returns 301), set `"follow_redirects": false` for that endpoint. The endpoint's `expected_status` is then compared with the original redirect status.
+
+## Endpoint configuration validation
+
+Endpoint URLs must be absolute HTTP or HTTPS URLs with a valid host. Embedded URL credentials are rejected so they cannot accidentally appear in reports or logs. Per-endpoint `expected_status`, `max_response_time_ms`, and `follow_redirects` values are validated before monitoring starts. The lower-level check and retry functions also validate their timing arguments when called directly.
