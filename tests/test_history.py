@@ -76,7 +76,7 @@ class HistoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "history.jsonl"
             record = {"result": {"url": "https://example.com", "healthy": True, "response_time_ms": float("nan")}}
-            path.write_text(json.dumps(record) + "\\n", encoding="utf-8")
+            path.write_text(json.dumps(record) + "\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "latency"):
                 read_history(path)
 
