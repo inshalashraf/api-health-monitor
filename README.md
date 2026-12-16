@@ -20,7 +20,7 @@ python -m api_health_monitor.cli --help
 
 - `--config`: JSON endpoint configuration (default: `config/endpoints.json`)
 - `--timeout`: seconds per request (default: 5)
-- `--expected-status`: default HTTP status considered healthy (default: 200); an endpoint can override it with `expected_status` in the JSON config\n- `follow_redirects`: per-endpoint boolean (default: `true`); set to `false` to check a redirect response such as HTTP 301 directly
+- `--expected-status`: default HTTP status considered healthy (default: 200); an endpoint can override it with `expected_status` in the JSON config
 - `--retries`: retries for network errors and HTTP 5xx responses (default: 2)
 - `--retry-delay`: initial exponential-backoff delay in seconds (default: 0.5)
 - `--json` / `--csv`: report output paths
@@ -29,7 +29,7 @@ python -m api_health_monitor.cli --help
 - `--interval`: seconds between monitoring cycles; 0 runs once (default: 0)
 - `--max-runs`: stop after this many cycles; omit to run continuously when an interval is set
 
-Timing options must be finite numbers; timeout must be positive, while retry delay and interval may be zero but cannot be negative. Per-endpoint `max_response_time_ms` must also be a finite positive number.
+Endpoint JSON options include `follow_redirects` (boolean, default: `true`); set it to `false` to check the original redirect response (for example, HTTP 301) rather than following it. Timing options must be finite numbers; timeout must be positive, while retry delay and interval may be zero but cannot be negative. Per-endpoint `max_response_time_ms` must also be a finite positive number.
 
 ### Run continuously
 
@@ -63,7 +63,8 @@ Some APIs use a successful status other than 200, such as `204 No Content` for a
 {
   "endpoints": [
     {"name": "Website", "url": "https://example.com", "expected_status": 200},
-    {"name": "Readiness probe", "url": "https://api.example.com/ready", "expected_status": 204}
+    {"name": "Readiness probe", "url": "https://api.example.com/ready", "expected_status": 204},
+    {"name": "Legacy redirect", "url": "http://example.com", "expected_status": 301, "follow_redirects": false}
   ]
 }
 ```
