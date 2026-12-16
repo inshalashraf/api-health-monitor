@@ -1,4 +1,4 @@
-""""Retry policy for transient API health-check failures."""
+"""Retry policy for transient API health-check failures."""
 from __future__ import annotations
 
 import math
@@ -78,4 +78,3 @@ def run_checks_with_retries(
         )
         for endpoint in endpoints
     ]
-"
