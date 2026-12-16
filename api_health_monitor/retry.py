@@ -1,4 +1,4 @@
-"""Retry policy for transient API health-check failures."""
+""""Retry policy for transient API health-check failures."""
 from __future__ import annotations
 
 import math
@@ -7,6 +7,16 @@ from dataclasses import replace
 from time import perf_counter
 
 from .monitor import CheckResult, check_endpoint
+
+
+def _finite_number(value: object) -> bool:
+    """Return whether value is a finite int/float, excluding booleans."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except (OverflowError, ValueError):
+        return False
 
 
 def check_with_retries(
@@ -18,11 +28,13 @@ def check_with_retries(
     retry_delay: float = 0.5,
 ) -> CheckResult:
     """Retry network errors and HTTP 5xx responses with exponential backoff."""
+    if not isinstance(endpoint, dict):
+        raise ValueError("endpoint must be an object")
     if isinstance(retries, bool) or not isinstance(retries, int) or retries < 0:
         raise ValueError("retries must be a non-negative integer")
-    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
+    if not _finite_number(timeout) or timeout <= 0:
         raise ValueError("timeout must be a finite positive number")
-    if isinstance(retry_delay, bool) or not isinstance(retry_delay, (int, float)) or not math.isfinite(retry_delay) or retry_delay < 0:
+    if not _finite_number(retry_delay) or retry_delay < 0:
         raise ValueError("retry_delay must be a finite non-negative number")
     if isinstance(expected_status, bool) or not isinstance(expected_status, int) or not 100 <= expected_status <= 599:
         raise ValueError("expected_status must be an integer between 100 and 599")
@@ -66,3 +78,4 @@ def run_checks_with_retries(
         )
         for endpoint in endpoints
     ]
+"
