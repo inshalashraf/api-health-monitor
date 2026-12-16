@@ -1,4 +1,4 @@
-""""Tests for transient-failure retry behavior."""
+"""Tests for transient-failure retry behavior."""
 import unittest
 from unittest.mock import patch
 
@@ -127,4 +127,3 @@ class RetryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-"
