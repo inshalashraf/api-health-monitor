@@ -29,7 +29,7 @@ python -m api_health_monitor.cli --help
 - `--interval`: seconds between monitoring cycles; 0 runs once (default: 0)
 - `--max-runs`: stop after this many cycles; omit to run continuously when an interval is set
 
-Timing options must be finite numbers; timeout must be positive, while retry delay and interval may be zero but cannot be negative. Per-endpoint `max_response_time_ms` must also be a finite positive number.
+Endpoint JSON options include `follow_redirects` (boolean, default: `true`); set it to `false` to check the original redirect response (for example, HTTP 301) rather than following it. Timing options must be finite numbers; timeout must be positive, while retry delay and interval may be zero but cannot be negative. Per-endpoint `max_response_time_ms` must also be a finite positive number.
 
 ### Run continuously
 
@@ -63,12 +63,13 @@ Some APIs use a successful status other than 200, such as `204 No Content` for a
 {
   "endpoints": [
     {"name": "Website", "url": "https://example.com", "expected_status": 200},
-    {"name": "Readiness probe", "url": "https://api.example.com/ready", "expected_status": 204}
+    {"name": "Readiness probe", "url": "https://api.example.com/ready", "expected_status": 204},
+    {"name": "Legacy redirect", "url": "http://example.com", "expected_status": 301, "follow_redirects": false}
   ]
 }
 ```
 
-The value must be an integer HTTP status from 100 through 599. Endpoints without this setting continue to use `--expected-status`.
+The value must be an integer HTTP status from 100 through 599. Endpoints without this setting continue to use `--expected-status`. Redirects are followed by default; set `follow_redirects` to `false` on an endpoint when you want to evaluate the original 3xx response itself.
 
 ## Features
 
@@ -78,7 +79,7 @@ The value must be an integer HTTP status from 100 through 599. Endpoints without
 - Configurable global and per-endpoint healthy status codes
 - Exponential-backoff retries for network failures and HTTP 5xx responses; 4xx responses are not retried
 - Timestamped JSON summary and CSV reports
-- Append-only JSON Lines history, all-time uptime percentage, and average measured latency per endpoint
+- Append-only JSON Lines history, all-time uptime percentage, average measured latency, and nearest-rank p95 latency per endpoint
 - Continuous monitoring with configurable intervals and finite run limits
 - Optional JSON webhook alerts for unhealthy endpoints
 - Validates history records and reports malformed JSONL with a line number

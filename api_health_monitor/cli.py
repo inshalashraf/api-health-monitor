@@ -55,10 +55,12 @@ def run_once(args) -> int:
     for summary in summarize_history(history_records):
         average = summary["average_response_time_ms"]
         latency_text = f"{average:.2f} ms" if average is not None else "n/a"
+        p95 = summary["p95_response_time_ms"]
+        p95_text = f"{p95:.2f} ms" if p95 is not None else "n/a"
         print(
             f"  {summary['name']}: {summary['uptime_percentage']:.2f}% "
             f"({summary['healthy']}/{summary['checks']} checks), "
-            f"average latency {latency_text}"
+            f"average latency {latency_text}, p95 latency {p95_text}"
         )
     return 0 if healthy == len(results) else 1
 

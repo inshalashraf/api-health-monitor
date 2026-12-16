@@ -102,6 +102,20 @@ class RetryTests(unittest.TestCase):
         self.assertEqual(check.call_count, 3)
         self.assertEqual([entry.args[0] for entry in sleep.call_args_list], [0.1, 0.2])
 
+    def test_non_finite_retry_delay_is_rejected(self):
+        for value in (float("nan"), float("inf"), float("-inf"), 10 ** 1000):
+            with self.subTest(value_type=type(value).__name__), self.assertRaisesRegex(ValueError, "retry_delay"):
+                check_with_retries(self.endpoint, retry_delay=value)
+
+    def test_non_finite_timeout_is_rejected(self):
+        for value in (float("nan"), float("inf"), float("-inf"), 10 ** 1000):
+            with self.subTest(value_type=type(value).__name__), self.assertRaisesRegex(ValueError, "timeout"):
+                check_with_retries(self.endpoint, timeout=value)
+
+    def test_rejects_non_object_endpoint(self):
+        with self.assertRaisesRegex(ValueError, "endpoint"):
+            check_with_retries(None)
+
     def test_negative_retry_count_is_rejected(self):
         with self.assertRaises(ValueError):
             check_with_retries(self.endpoint, retries=-1)

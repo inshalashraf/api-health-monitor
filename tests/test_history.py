@@ -33,6 +33,7 @@ class HistoryTests(unittest.TestCase):
             self.assertEqual(summary["unhealthy"], 1)
             self.assertEqual(summary["uptime_percentage"], 50.0)
             self.assertEqual(summary["average_response_time_ms"], 150.0)
+            self.assertEqual(summary["p95_response_time_ms"], 200.0)
 
     def test_summary_groups_endpoints_by_url(self):
         records = []
@@ -61,12 +62,40 @@ class HistoryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "line 1"):
                 read_history(path)
 
+    def test_p95_uses_nearest_rank_for_large_samples(self):
+        records = []
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.jsonl"
+            results = [self.make_result(latency=float(value)) for value in range(1, 101)]
+            append_history(results, path)
+            records = read_history(path)
+        self.assertEqual(summarize_history(records)[0]["p95_response_time_ms"], 95.0)
+
+    def test_non_finite_latency_is_rejected(self):
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.jsonl"
+            record = {"result": {"url": "https://example.com", "healthy": True, "response_time_ms": float("nan")}}
+            path.write_text(json.dumps(record) + "\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "latency"):
+                read_history(path)
+
+    def test_extremely_large_integer_latency_is_rejected(self):
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.jsonl"
+            record = {"result": {"url": "https://example.com", "healthy": True, "response_time_ms": 10 ** 1000}}
+            path.write_text(json.dumps(record) + "\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "latency"):
+                read_history(path)
+
     def test_latency_is_none_when_no_requests_have_a_measurement(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "history.jsonl"
             append_history([self.make_result(healthy=False, latency=None)], path)
             summary = summarize_history(read_history(path))[0]
             self.assertIsNone(summary["average_response_time_ms"])
+            self.assertIsNone(summary["p95_response_time_ms"])
 
 
 if __name__ == "__main__":

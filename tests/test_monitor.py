@@ -55,6 +55,57 @@ class MonitorTests(unittest.TestCase):
             )
         self.assertTrue(result.healthy)
 
+    def test_endpoint_expected_status_override_applies_without_retry_wrapper(self):
+        with patch("api_health_monitor.monitor.urlopen") as mocked:
+            response = MagicMock()
+            response.getcode.return_value = 204
+            mocked.return_value.__enter__.return_value = response
+            result = check_endpoint(
+                {"name": "ready", "url": "https://example.com", "expected_status": 204},
+                expected_status=200,
+            )
+        self.assertTrue(result.healthy)
+
+    def test_direct_check_rejects_invalid_timeout(self):
+        for value in (0, -1, math.nan, math.inf, True):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "timeout"):
+                check_endpoint({"url": "https://example.com"}, timeout=value)
+
+    @patch("api_health_monitor.monitor.build_opener")
+    def test_can_check_original_redirect_status(self, build_opener_mock):
+        response = MagicMock()
+        response.getcode.return_value = 301
+        opener = MagicMock()
+        opener.open.return_value.__enter__.return_value = response
+        build_opener_mock.return_value = opener
+        result = check_endpoint(
+            {"name": "redirect", "url": "https://example.com", "follow_redirects": False,
+             "expected_status": 301},
+        )
+        self.assertTrue(result.healthy)
+        self.assertEqual(result.status_code, 301)
+        opener.open.assert_called_once()
+
+    def test_config_rejects_oversized_latency_threshold(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.json"
+            path.write_text(json.dumps({"endpoints": [
+                {"url": "https://example.com", "max_response_time_ms": 10 ** 1000}
+            ]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "max_response_time_ms"):
+                load_config(path)
+
+    def test_config_rejects_invalid_url_and_redirect_option(self):
+        for endpoint, message in (
+            ({"url": "https://"}, "absolute HTTP"),
+            ({"url": "https://example.com", "follow_redirects": "false"}, "follow_redirects"),
+        ):
+            with self.subTest(endpoint=endpoint), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "config.json"
+                path.write_text(json.dumps({"endpoints": [endpoint]}), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, message):
+                    load_config(path)
+
     def test_config_requires_endpoints(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "config.json"

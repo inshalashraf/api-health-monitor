@@ -1,0 +1,62 @@
+name: Docker build and smoke test
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  docker-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build --tag api-health-monitor:ci .
+
+      - name: Run the monitor in a container against a local test endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          network="monitor-ci"
+          target="monitor-ci-target"
+          cleanup() {
+            docker rm --force "$target" >/dev/null 2>&1 || true
+            docker network rm "$network" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          docker network create "$network"
+          docker run --detach --name "$target" --network "$network" \
+            python:3.12-slim python -m http.server 8080 --bind 0.0.0.0
+
+          mkdir -p ci-reports
+          cat > ci-endpoints.json <<'JSON'
+          {
+            "endpoints": [
+              {
+                "name": "Docker smoke-test endpoint",
+                "url": "http://monitor-ci-target:8080",
+                "expected_status": 200
+              }
+            ]
+          }
+          JSON
+
+          docker run --rm --network "$network" \
+            --volume "$PWD/ci-endpoints.json:/tmp/endpoints.json:ro" \
+            --volume "$PWD/ci-reports:/reports" \
+            api-health-monitor:ci \
+            --config /tmp/endpoints.json \
+            --timeout 5 \
+            --retries 5 \
+            --retry-delay 0.2 \
+            --json /reports/health-report.json \
+            --csv /reports/health-report.csv \
+            --history /reports/history.jsonl
+
+          test -s ci-reports/health-report.json
+          test -s ci-reports/health-report.csv
+          test -s ci-reports/history.jsonl
