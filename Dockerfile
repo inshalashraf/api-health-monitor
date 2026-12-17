@@ -7,4 +7,5 @@ WORKDIR /app
 COPY . .
 RUN pip install --no-cache-dir .
 
-ENTRYPOINT ["api-health-monitor"]
+EXPOSE 8000
+CMD ["sh", "-c", "uvicorn api_health_monitor.api:app --host 0.0.0.0 --port ${PORT:-8000}"]
