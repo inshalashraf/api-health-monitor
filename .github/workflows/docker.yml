@@ -1,4 +1,4 @@
-name: Docker build and smoke test
+name: Docker build and API smoke test
 
 on:
   push:
@@ -16,14 +16,15 @@ jobs:
       - name: Build Docker image
         run: docker build --tag api-health-monitor:ci .
 
-      - name: Run the monitor in a container against a local test endpoint
+      - name: Run API and monitor a local test endpoint
         shell: bash
         run: |
           set -euo pipefail
           network="monitor-ci"
           target="monitor-ci-target"
+          service="monitor-ci-api"
           cleanup() {
-            docker rm --force "$target" >/dev/null 2>&1 || true
+            docker rm --force "$service" "$target" >/dev/null 2>&1 || true
             docker network rm "$network" >/dev/null 2>&1 || true
           }
           trap cleanup EXIT
@@ -32,31 +33,39 @@ jobs:
           docker run --detach --name "$target" --network "$network" \
             python:3.12-slim python -m http.server 8080 --bind 0.0.0.0
 
-          mkdir -p ci-reports
-          cat > ci-endpoints.json <<'JSON'
-          {
-            "endpoints": [
-              {
-                "name": "Docker smoke-test endpoint",
-                "url": "http://monitor-ci-target:8080",
-                "expected_status": 200
-              }
-            ]
-          }
-          JSON
+          mkdir -p ci-data
+          docker run --detach --name "$service" --network "$network" \
+            --publish 127.0.0.1:8000:8000 \
+            --env API_KEY=ci-smoke-test-secret \
+            --env API_HEALTH_DB=/data/api-health.db \
+            --volume "$PWD/ci-data:/data" \
+            api-health-monitor:ci
 
-          docker run --rm --network "$network" \
-            --volume "$PWD/ci-endpoints.json:/tmp/endpoints.json:ro" \
-            --volume "$PWD/ci-reports:/reports" \
-            api-health-monitor:ci \
-            --config /tmp/endpoints.json \
-            --timeout 5 \
-            --retries 5 \
-            --retry-delay 0.2 \
-            --json /reports/health-report.json \
-            --csv /reports/health-report.csv \
-            --history /reports/history.jsonl
+          ready=false
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:8000/health >/dev/null; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then
+            docker logs "$service"
+            exit 1
+          fi
 
-          test -s ci-reports/health-report.json
-          test -s ci-reports/health-report.csv
-          test -s ci-reports/history.jsonl
+          response=$(curl --fail --silent --request POST \
+            --header "X-API-Key: ci-smoke-test-secret" \
+            --header "Content-Type: application/json" \
+            --data '{"name":"Docker smoke target","url":"http://monitor-ci-target:8080","expected_status":200}' \
+            http://127.0.0.1:8000/api/v1/targets)
+          target_id=$(python -c 'import json,sys; print(json.load(sys.stdin)["id"])' <<< "$response")
+
+          curl --fail --silent --request POST \
+            --header "X-API-Key: ci-smoke-test-secret" \
+            "http://127.0.0.1:8000/api/v1/targets/$target_id/check" > /dev/null
+
+          summary=$(curl --fail --silent \
+            --header "X-API-Key: ci-smoke-test-secret" \
+            http://127.0.0.1:8000/api/v1/summary)
+          python -c 'import json,sys; data=json.load(sys.stdin); assert len(data)==1 and data[0]["healthy"]==1' <<< "$summary"
