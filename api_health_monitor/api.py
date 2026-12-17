@@ -1,5 +1,4 @@
 """Authenticated REST API for the API Health Monitor."""
-from __future__ import annotations
 
 import hmac
 import os
